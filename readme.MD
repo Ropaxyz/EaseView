@@ -1,26 +1,28 @@
 # ![EaseView — A colour overlay for Windows](screenshots/easeview.svg)
 
 <p align="center">
-  <a href="https://github.com/Ropaxyz/easeview/actions/workflows/build.yml"><img alt="Windows build" src="https://github.com/Ropaxyz/easeview/actions/workflows/build.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Ropaxyz/easeview/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/Ropaxyz/easeview/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Ropaxyz/EaseView/actions/workflows/build.yml"><img alt="Windows build" src="https://github.com/Ropaxyz/EaseView/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Ropaxyz/EaseView/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/Ropaxyz/EaseView/actions/workflows/tests.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-008673"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Ropaxyz/easeview/actions/workflows/build.yml">Windows builds</a> &nbsp; · &nbsp; <a href="https://github.com/Ropaxyz/easeview/releases/latest">Latest release</a> &nbsp; · &nbsp; <a href="installer/DEPLOY.md">School deployment</a> &nbsp; · &nbsp; <a href="#keyboard-shortcuts">Shortcuts</a></strong>
+  <strong><a href="https://github.com/Ropaxyz/EaseView/actions/workflows/build.yml">Windows builds</a> &nbsp; · &nbsp; <a href="https://github.com/Ropaxyz/EaseView/releases/latest">Latest release</a> &nbsp; · &nbsp; <a href="installer/DEPLOY.md">School deployment</a> &nbsp; · &nbsp; <a href="#keyboard-shortcuts">Shortcuts</a></strong>
 </p>
 
 EaseView adds a gentle tint over your screen. Pick a colour, adjust its strength and keep reading, typing or clicking through to the apps underneath. Each monitor can have its own tint.
 
-## Get EaseView
+## Download [EaseView 3.3.0](https://github.com/Ropaxyz/EaseView/releases/tag/v3.3.0)
 
-**Looking for 3.3.0?** Open the [verified Windows build](https://github.com//Ropaxyz/easeview/actions/runs/49157338003) and download **EaseView-exe** under **Artifacts**. Extract the ZIP and choose one of the files below. The [latest tagged release](https://github.com//Ropaxyz/easeview/releases/latest) may be older.
+Choose one download for Windows x64.
 
-| Where you’ll use it | What to open |
+| Download | When to use it |
 | --- | --- |
-| **On your own PC** | Run `EaseView.exe` directly. For portable settings, put an empty `portable.ini` beside it in a writable folder. |
-| **On a shared PC** | Run `EaseView_3.3.0_x64-setup.exe` as an administrator to install for everyone. |
-| **Across a school** | Deploy `EaseView_3.3.0_x64_en-US.msi` with Group Policy. See the [IT guide](installer/DEPLOY.md) for defaults, silent installation and upgrades. |
+| [Standalone EXE](https://github.com/Ropaxyz/EaseView/releases/download/v3.3.0/EaseView.exe) | Run EaseView without installing it. For portable settings, put an empty `portable.ini` beside the EXE in a writable folder. |
+| [Setup EXE](https://github.com/Ropaxyz/EaseView/releases/download/v3.3.0/EaseView_3.3.0_x64-setup.exe) | Run as an administrator to install for everyone on a shared PC. |
+| [MSI installer](https://github.com/Ropaxyz/EaseView/releases/download/v3.3.0/EaseView_3.3.0_x64_en-US.msi) | Deploy across a school with Group Policy. See the [IT guide](installer/DEPLOY.md) for defaults, silent installation and upgrades. |
+
+These builds are unsigned. [Download SHA-256 checksums](https://github.com/Ropaxyz/EaseView/releases/download/v3.3.0/SHA256SUMS.txt) to verify the files.
 
 ## Find a comfortable tint
 

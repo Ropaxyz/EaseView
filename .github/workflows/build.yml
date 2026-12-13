@@ -17,10 +17,10 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -36,11 +36,21 @@ jobs:
       - name: Build executable
         run: python -m PyInstaller --noconfirm --clean EaseView.spec
 
+      - name: Build machine installers
+        shell: pwsh
+        run: |
+          choco install wixtoolset -y --no-progress
+          if ($LASTEXITCODE) { throw "WiX install failed" }
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE) { throw "NSIS install failed" }
+          $tools = ${env:ProgramFiles(x86)}
+          ./installer/build.ps1 -WixDir "$tools\WiX Toolset v3.14\bin" -Nsis "$tools\NSIS\makensis.exe"
+
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: EaseView-exe
-          path: dist/EaseView.exe
+          path: dist/
           if-no-files-found: error
 
       - name: Publish release
@@ -50,8 +60,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
+          $files = (Get-ChildItem dist -File).FullName
           if (gh release view $tag 2>$null) {
-            gh release upload $tag dist/EaseView.exe --clobber
+            Write-Host "Release $tag already exists. Keeping the published files."
           } else {
-            gh release create $tag dist/EaseView.exe --title $tag --generate-notes
+            gh release create $tag @files --title $tag --generate-notes
           }
