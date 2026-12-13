@@ -295,5 +295,132 @@ class TestOverlayDensity(unittest.TestCase):
                          "garbage")
 
 
+class TestOverlayTiming(unittest.TestCase):
+    def setUp(self):
+        self.root = mock.Mock()
+        self.root.after.return_value = "fade"
+        self.overlay = so.OverlayManager(self.root)
+        window = mock.Mock()
+        window.attributes.return_value = 0.3
+        self.overlay.overlay_windows = [window]
+
+    def test_toggle_reverses_pending_fade(self):
+        self.assertTrue(self.overlay.toggle())
+        self.assertFalse(self.overlay.toggle())
+        self.root.after_cancel.assert_called_once_with("fade")
+
+    def test_pause_stops_fade(self):
+        self.overlay.show()
+        self.overlay.hide(use_fade=False)
+        self.root.after_cancel.assert_called_once_with("fade")
+        self.assertFalse(self.overlay.is_active)
+
+    def test_destroy_stops_fade(self):
+        self.overlay.show()
+        self.overlay.destroy()
+        self.root.after_cancel.assert_called_once_with("fade")
+
+    def test_schedule_respects_pause_until_end(self):
+        app = so.EaseViewApp.__new__(so.EaseViewApp)
+        app.overlay = self.overlay
+        app.root = self.root
+        app.settings = mock.Mock()
+        app.tray = mock.Mock()
+        app.toggle_button = None
+        app._current_color_hex = mock.Mock()
+        app.toggle_overlay = mock.Mock()
+        app._pause_after_id = "resume"
+        app.apply_schedule_state(True)
+        app.toggle_overlay.assert_not_called()
+        app.apply_schedule_state(False)
+        self.root.after_cancel.assert_called_once_with("resume")
+        self.assertIsNone(app._pause_after_id)
+        app.settings.set.assert_called_once_with("overlay_enabled", False, save_immediately=False)
+
+
+class TestSchoolDeployment(unittest.TestCase):
+    def test_defaults_and_saved_choices(self):
+        policy = dict(DefaultColour="#123abc", DefaultOpacity=42, DefaultEnabled=1, DefaultDensity=120)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(so, "school_policy", return_value=policy):
+            path = os.path.join(folder, "settings.json")
+            manager = so.SettingsManager(path)
+            self.assertEqual(manager.get("custom_color"), "#123abc")
+            self.assertEqual(manager.get("opacity"), .42)
+            self.assertEqual(manager.get("density"), 1.2)
+            self.assertTrue(manager.get("overlay_enabled"))
+            manager.set("opacity", .25)
+            manager.set("overlay_enabled", False)
+            saved = so.SettingsManager(path)
+            self.assertEqual(saved.get("opacity"), .25)
+            self.assertFalse(saved.get("overlay_enabled"))
+
+    def test_policy_validation(self):
+        self.assertEqual(so.school_defaults(dict(DefaultColour="bad", DefaultOpacity=90,
+                                                 DefaultDensity="40")), {})
+        self.assertEqual(so.school_defaults(dict(DefaultEnabled=1))["custom_color"], "#FFF8E1")
+
+    def test_installer_marker_and_policy_override(self):
+        with mock.patch.object(os.path, "isfile", return_value=True):
+            self.assertTrue(so.managed_updates({}))
+            self.assertFalse(so.managed_updates(dict(ManagedUpdates=0)))
+        with mock.patch.object(os.path, "isfile", return_value=False):
+            self.assertFalse(so.managed_updates({}))
+            self.assertTrue(so.managed_updates(dict(ManagedUpdates=1)))
+
+    def test_managed_check_stays_offline(self):
+        app = so.EaseViewApp.__new__(so.EaseViewApp)
+        app.managed_updates = True
+        with mock.patch.object(so.threading, "Thread") as thread:
+            app.check_updates_async(False)
+            thread.assert_not_called()
+
+
+class TestScreens(unittest.TestCase):
+    def test_screen_settings_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "settings.json")
+            good = dict(colour="#123456", opacity=.2)
+            so.SettingsManager(path).set("displays", {"A": good, "B": dict(colour="bad", opacity=2)})
+            self.assertEqual(so.SettingsManager(path).get("displays"), {"A": good})
+
+    def test_independent_colour_strength_and_fade(self):
+        overlay = so.OverlayManager(mock.Mock())
+        a, b = mock.Mock(display_key="A"), mock.Mock(display_key="B")
+        overlay.overlay_windows = [a, b]
+        overlay.displays = {"B": dict(colour="#112233", opacity=.2)}
+        overlay.is_active = True
+        self.assertTrue(overlay.recolour("#ffffff", .4, 1))
+        a.configure.assert_called_with(bg="#ffffff")
+        b.configure.assert_called_with(bg="#112233")
+        overlay.update_opacity(.5)
+        a.attributes.assert_called_with("-alpha", .5)
+        b.attributes.assert_called_with("-alpha", .2)
+        overlay._animate_fade(hide_at_end=False, duration=0)
+        a.attributes.assert_called_with("-alpha", .5)
+        b.attributes.assert_called_with("-alpha", .2)
+        overlay.displays.clear()
+        overlay.recolour("#ffffff", .4, 1)
+        b.configure.assert_called_with(bg="#ffffff")
+        b.attributes.assert_called_with("-alpha", .4)
+
+    def test_pause_deadline_and_resume(self):
+        app = so.EaseViewApp.__new__(so.EaseViewApp)
+        app.root = mock.Mock()
+        app.toggle_button = mock.Mock()
+        app.pause_button = mock.Mock()
+        app.tray = mock.Mock()
+        app.settings = mock.Mock()
+        app._current_color_hex = mock.Mock()
+        app.overlay = mock.Mock(is_active=False)
+        app._pause_until = 180
+        with mock.patch.object(so.time, "monotonic", return_value=115):
+            app._pause_tick()
+            self.assertIn("1:05", app.toggle_button.label.configure.call_args.kwargs["text"])
+        with mock.patch.object(so.time, "monotonic", return_value=181):
+            app._pause_tick()
+            app.overlay.show.assert_called_once()
+            self.assertIsNone(app._pause_after_id)
+
+
 if __name__ == "__main__":
     unittest.main()

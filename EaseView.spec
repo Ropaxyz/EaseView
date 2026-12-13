@@ -10,7 +10,7 @@ def _optional(path, dest="."):
     return [(path, dest)] if os.path.exists(path) else []
 
 
-datas = []
+datas = [("fonts", "fonts")]
 datas += _optional("app_icon.ico")
 datas += _optional("tray_icon.png")
 

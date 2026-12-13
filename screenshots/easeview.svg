@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="238" viewBox="0 0 1040 238" role="img" aria-labelledby="title">
+  <title id="title">EaseView — A colour overlay for Windows</title>
+  <defs>
+    <linearGradient id="navy" x2="1" y2=".4">
+      <stop stop-color="#15203A"/><stop offset="1" stop-color="#26385B"/>
+    </linearGradient>
+    <clipPath id="edge"><rect width="1040" height="238" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1040" height="238" fill="url(#navy)"/>
+    <g fill="none" stroke="#405375" stroke-width="1.5">
+      <circle cx="831" cy="123" r="144"/><circle cx="831" cy="123" r="183"/><circle cx="831" cy="123" r="222"/>
+    </g>
+    <g transform="translate(57 64) scale(1.55)">
+      <path fill="#0bbd9e" d="M0 0 23 6V38L0 31Z"/>
+      <path fill="#009780" d="M23 6 46 0V31L23 38Z"/>
+      <path stroke="#ffd54f" fill="none" stroke-width="5" d="M6 14 23 19 40 14"/>
+    </g>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <text x="150" y="120" fill="white" font-size="76" letter-spacing="-3" font-weight="700">EaseView</text>
+      <text x="58" y="176" fill="#DFE6F7" font-size="30">A colour overlay for Windows</text>
+    </g>
+    <g transform="translate(719 43)">
+      <rect width="210" height="143" rx="15" fill="#81D4FA" transform="rotate(-14 105 72) translate(-36 0)"/>
+      <rect width="210" height="143" rx="15" fill="#4ED7BC" transform="rotate(13 105 72) translate(36 0)"/>
+      <rect width="210" height="151" rx="15" fill="#FFF8E1"/>
+      <path d="M0 32H210" stroke="#E0D9BF" stroke-width="2"/>
+      <g fill="#344666"><circle cx="18" cy="16" r="4"/><circle cx="32" cy="16" r="4"/><circle cx="46" cy="16" r="4"/></g>
+      <rect x="16" y="76" width="158" height="22" rx="5" fill="#FFD54F"/>
+      <path d="M25 59H183M25 87H165M25 115H120" stroke="#1F2A44" stroke-width="8" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

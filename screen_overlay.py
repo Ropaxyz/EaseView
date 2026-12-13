@@ -76,11 +76,14 @@ except Exception:
 try:
     import win32api  # type: ignore
     import win32con  # type: ignore
-    import winreg  # type: ignore
     WIN32_AVAILABLE = True
 except Exception:
     WIN32_AVAILABLE = False
-    winreg = None  # type: ignore[assignment]
+
+try:
+    import winreg
+except ImportError:
+    winreg = None
 
 try:
     import keyboard as _keyboard  # type: ignore
@@ -105,7 +108,7 @@ except Exception:
 
 
 # --- constants --------------------------------------------------------------
-VERSION = "3.2.1"
+VERSION = "3.3.0"
 GITHUB_OWNER = "Ropaxyz"
 GITHUB_REPO = "EaseView"
 GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
@@ -114,20 +117,20 @@ GITHUB_API_ALL = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/rel
 SETTINGS_VERSION = 6
 
 LIGHT_COLOURS = {
-    'accent':           '#0067C0',
-    'accent_hover':     '#005A9E',
+    'accent':           '#1F2A44',
+    'accent_hover':     '#33416A',
     'accent_text':      '#FFFFFF',
-    'background':       '#F5F5F5',
+    'background':       '#F3F5FA',
     'surface':          '#FFFFFF',
-    'surface_hover':    '#F0F0F0',
-    'surface_active':   '#E3F2FD',
-    'text_primary':     '#202020',
-    'text_secondary':   '#5C5C5C',
-    'border':           '#E0E0E0',
-    'border_active':    '#0067C0',
-    'divider':          '#E8E8E8',
-    'focus':            '#0067C0',
-    'success':          '#107C10',
+    'surface_hover':    '#ECF1FB',
+    'surface_active':   '#FFF4C7',
+    'text_primary':     '#15203A',
+    'text_secondary':   '#55607A',
+    'border':           '#D9DEEA',
+    'border_active':    '#1F2A44',
+    'divider':          '#D9DEEA',
+    'focus':            '#FFB300',
+    'success':          '#008673',
     'warning':          '#A56B00',
     'inactive':         '#A0A0A0',
     'banner_bg':        '#FFF4CE',
@@ -138,8 +141,8 @@ DARK_COLOURS = {
     'accent':           '#4CC2FF',
     'accent_hover':     '#62CDFF',
     'accent_text':      '#000000',
-    'background':       '#202020',
-    'surface':          '#2D2D2D',
+    'background':       '#151E32',
+    'surface':          '#1F2A44',
     'surface_hover':    '#383838',
     'surface_active':   '#1A3A5C',
     'text_primary':     '#FFFFFF',
@@ -178,9 +181,9 @@ HIGH_CONTRAST_COLOURS = {
 }
 
 BASE_FONTS = {
-    'title':    ('Segoe UI', 15, 'normal'),
+    'title':    ('Segoe UI', 18, 'bold'),
     'subtitle': ('Segoe UI', 9,  'normal'),
-    'section':  ('Segoe UI', 10, 'normal'),
+    'section':  ('Segoe UI', 11, 'bold'),
     'body':     ('Segoe UI', 10, 'normal'),
     'button':   ('Segoe UI', 10, 'normal'),
     'footer':   ('Segoe UI', 8,  'normal'),
@@ -197,8 +200,8 @@ SPACING = {
 }
 
 WINDOW = {
-    'width':      480,
-    'height':     680,
+    'width':      510,
+    'height':     760,
     'min_width':  380,
     'min_height': 540,
 }
@@ -455,6 +458,7 @@ class MonitorDetector:
                     r = info['Monitor']
                     w = info['Work']
                     monitors.append({
+                        'device': info.get('Device'),
                         'x': int(r[0]), 'y': int(r[1]),
                         'width': int(r[2] - r[0]),
                         'height': int(r[3] - r[1]),
@@ -499,7 +503,7 @@ class MonitorDetector:
                 _fields_ = [("cbSize", ctypes.c_ulong),
                             ("rcMonitor", RECT),
                             ("rcWork", RECT),
-                            ("dwFlags", ctypes.c_ulong)]
+                            ("dwFlags", ctypes.c_ulong), ("device", ctypes.c_wchar * 32)]
 
             MonitorEnumProc = ctypes.WINFUNCTYPE(
                 ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
@@ -517,6 +521,7 @@ class MonitorDetector:
                     m = info.rcMonitor
                     w = info.rcWork
                     collected.append({
+                        'device': info.device,
                         'x': m.left, 'y': m.top,
                         'width': m.right - m.left,
                         'height': m.bottom - m.top,
@@ -805,6 +810,45 @@ class HotkeyManager:
 
 
 # --- settings ---------------------------------------------------------------
+def school_policy():
+    values = {}
+    if winreg:
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, r"SOFTWARE\Policies\EaseView") as key:
+                    for name in ("DefaultColour", "DefaultOpacity", "DefaultEnabled",
+                                 "DefaultDensity", "ManagedUpdates"):
+                        try:
+                            values[name] = winreg.QueryValueEx(key, name)[0]
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+    return values
+
+
+def school_defaults(policy):
+    defaults = {}
+    colour = policy.get("DefaultColour")
+    if isinstance(colour, str) and re.fullmatch("#[a-fA-F0-9]{6}", colour):
+        defaults["custom_color"] = colour
+    for name, key, low, high in (("DefaultOpacity", "opacity", 10, 60),
+                                  ("DefaultDensity", "density", 50, 150)):
+        value = policy.get(name)
+        if type(value) is int and low <= value <= high:
+            defaults[key] = value / 100
+    if policy.get("DefaultEnabled") == 1:
+        defaults["overlay_enabled"] = True
+        defaults.setdefault("custom_color", "#FFF8E1")
+    return defaults
+
+
+def managed_updates(policy):
+    if policy.get("ManagedUpdates") in (0, 1):
+        return bool(policy["ManagedUpdates"])
+    return os.path.isfile(os.path.join(_exe_dir(), "machine.install"))
+
+
 class SettingsManager:
     """JSON settings on disk, with validation, versioning and atomic save."""
 
@@ -812,6 +856,7 @@ class SettingsManager:
         'version': SETTINGS_VERSION,
         'preset_name': None,
         'custom_color': None,
+        'displays': {},
         'opacity': 0.3,
         'density': 1.0,
         'overlay_enabled': False,
@@ -861,7 +906,8 @@ class SettingsManager:
 
     def __init__(self, settings_file: str = SETTINGS_FILE) -> None:
         self.settings_file = settings_file
-        self.settings: Dict[str, Any] = self._deep_copy(self.DEFAULT_SETTINGS)
+        self.defaults = {**self.DEFAULT_SETTINGS, **school_defaults(school_policy())}
+        self.settings: Dict[str, Any] = self._deep_copy(self.defaults)
         self._save_pending = False
         self._lock = threading.RLock()
         self.load()
@@ -893,7 +939,7 @@ class SettingsManager:
             logger.error(f"Failed to load settings: {exc}")
 
     def _migrate(self, settings: Dict[str, Any], from_version: int) -> Dict[str, Any]:
-        out = self._deep_copy(self.DEFAULT_SETTINGS)
+        out = self._deep_copy(self.defaults)
         for k, v in settings.items():
             out[k] = v
         sch = settings.get('schedule') or {}
@@ -908,7 +954,7 @@ class SettingsManager:
         return out
 
     def _validate_and_apply(self, loaded: Dict[str, Any]) -> None:
-        self.settings = self._deep_copy(self.DEFAULT_SETTINGS)
+        self.settings = self._deep_copy(self.defaults)
 
         def _f(key: str, lo: float, hi: float, default: float) -> float:
             v = loaded.get(key, default)
@@ -937,6 +983,16 @@ class SettingsManager:
                      'enable_fade', 'enable_global_hotkeys',
                      'check_updates_on_startup', 'include_prereleases'):
             self.settings[bkey] = bool(loaded.get(bkey, self.settings[bkey]))
+
+        displays = loaded.get("displays")
+        if isinstance(displays, dict):
+            for device, choice in displays.items():
+                if not isinstance(choice, dict) or not isinstance(device, str):
+                    continue
+                colour, strength = choice.get("colour"), choice.get("opacity")
+                if (isinstance(colour, str) and re.fullmatch("#[a-fA-F0-9]{6}", colour)
+                        and type(strength) in (float, int) and 0.1 <= strength <= 0.6):
+                    self.settings["displays"][device] = dict(colour=colour, opacity=strength)
 
         rc = loaded.get('recent_colors', [])
         if isinstance(rc, list):
@@ -1009,7 +1065,7 @@ class SettingsManager:
                 logger.warning(f"Backed up corrupt settings to {backup}")
         except Exception as exc:
             logger.error(f"Failed to backup corrupt settings: {exc}")
-        self.settings = self._deep_copy(self.DEFAULT_SETTINGS)
+        self.settings = self._deep_copy(self.defaults)
 
     def save(self) -> None:
         with self._lock:
@@ -1101,6 +1157,7 @@ class SettingsManager:
             # Validate through a scratch manager so only the look is copied
             # across; older full-settings profiles load the same way.
             scratch = SettingsManager.__new__(SettingsManager)
+            scratch.defaults = self.DEFAULT_SETTINGS
             scratch._validate_and_apply(loaded)
             with self._lock:
                 for k in self.PROFILE_KEYS:
@@ -1149,6 +1206,7 @@ class OverlayManager:
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self.displays = {}
         self.overlay_windows: List[tk.Toplevel] = []
         self.is_active = False
         self.current_color: Optional[str] = None
@@ -1166,8 +1224,19 @@ class OverlayManager:
             lambda fn: self.root.after(0, fn)
 
     @staticmethod
+    def device(m):
+        return m.get("device") or f"{m['x']},{m['y']}"
+
+    def _strength(self, window):
+        return self.displays.get(window.display_key, {}).get("opacity", self.current_opacity)
+
+    def _tint(self, window):
+        colour = self.displays.get(window.display_key, {}).get("colour", self.current_color)
+        return self._apply_density(colour, self.current_density)
+
+    @staticmethod
     def _signature(monitors: List[Dict[str, int]]) -> Tuple:
-        return tuple((m['x'], m['y'], m['width'], m['height']) for m in monitors)
+        return tuple((OverlayManager.device(m), m['x'], m['y'], m['width'], m['height']) for m in monitors)
 
     @staticmethod
     def _apply_density(hex_color: str, density: float) -> str:
@@ -1206,7 +1275,6 @@ class OverlayManager:
                 logger.error("No monitors detected")
                 return False
             self._last_monitor_signature = self._signature(monitors)
-            adjusted = self._apply_density(color, density)
             created = 0
             for m in monitors:
                 try:
@@ -1216,8 +1284,9 @@ class OverlayManager:
                     o.geometry(f"{m['width']+1}x{m['height']+1}+{m['x']}+{m['y']}")
                     o.overrideredirect(True)
                     o.attributes('-topmost', True)
-                    o.attributes('-alpha', opacity)
-                    o.configure(bg=adjusted)
+                    o.display_key = self.device(m)
+                    o.attributes('-alpha', self._strength(o))
+                    o.configure(bg=self._tint(o))
                     o.update_idletasks()
                     if not self._make_click_through(o):
                         logger.warning(f"Click-through failed for monitor {m['x']},{m['y']}")
@@ -1282,12 +1351,11 @@ class OverlayManager:
             self.current_color = color
             self.current_opacity = opacity
             self.current_density = density
-            adjusted = self._apply_density(color, density)
             for w in self.overlay_windows:
                 try:
-                    w.configure(bg=adjusted)
+                    w.configure(bg=self._tint(w))
                     if self.is_active:
-                        w.attributes('-alpha', opacity)
+                        w.attributes('-alpha', self._strength(w))
                 except Exception:
                     return False
             return True
@@ -1297,7 +1365,7 @@ class OverlayManager:
             self.current_opacity = opacity
             for w in self.overlay_windows:
                 try:
-                    w.attributes('-alpha', opacity)
+                    w.attributes('-alpha', self._strength(w))
                 except Exception:
                     pass
 
@@ -1306,25 +1374,29 @@ class OverlayManager:
             self.current_density = density
             if not self.current_color:
                 return
-            colour = self._apply_density(self.current_color, density)
             for w in self.overlay_windows:
                 try:
-                    w.configure(bg=colour)
+                    w.configure(bg=self._tint(w))
                 except Exception:
                     pass
 
     def show(self, use_fade: Optional[bool] = None) -> None:
         if not self.overlay_windows:
             return
+        if (self.current_color and self._signature(MonitorDetector.get_monitors())
+                != self._last_monitor_signature):
+            self.create(self.current_color, self.current_opacity, self.current_density)
+            return
         if use_fade is None:
             use_fade = self.enable_fade
         if use_fade:
-            self._animate_fade(target=self.current_opacity, hide_at_end=False)
+            self._animate_fade(hide_at_end=False)
         else:
+            self._cancel_fade()
             for w in self.overlay_windows:
                 try:
                     w.deiconify()
-                    w.attributes('-alpha', self.current_opacity)
+                    w.attributes('-alpha', self._strength(w))
                 except Exception:
                     pass
             self.is_active = True
@@ -1335,8 +1407,9 @@ class OverlayManager:
         if use_fade is None:
             use_fade = self.enable_fade
         if use_fade and self.is_active:
-            self._animate_fade(target=0.0, hide_at_end=True)
+            self._animate_fade(hide_at_end=True)
         else:
+            self._cancel_fade()
             for w in self.overlay_windows:
                 try:
                     w.withdraw()
@@ -1344,29 +1417,35 @@ class OverlayManager:
                     pass
             self.is_active = False
 
-    def _animate_fade(self, target: float, hide_at_end: bool,
-                      duration: float = 0.25) -> None:
+    def _cancel_fade(self) -> None:
         if self._fade_after_id:
             try:
                 self.root.after_cancel(self._fade_after_id)
             except Exception:
                 pass
             self._fade_after_id = None
-        steps = max(1, int(duration * 30))
-        try:
-            current = float(self.overlay_windows[0].attributes('-alpha'))
-        except Exception:
-            current = 0.0
-        delta = (target - current) / steps
 
-        def step(i: int = 0, cur: float = current) -> None:
-            cur = cur + delta
-            for w in self.overlay_windows:
+    def _animate_fade(self, hide_at_end: bool,
+                      duration: float = 0.25) -> None:
+        self._cancel_fade()
+        # Toggles and the tray need the requested state during the animation.
+        self.is_active = not hide_at_end
+        steps = max(1, int(duration * 30))
+        starts = {}
+        for w in self.overlay_windows:
+            try:
+                starts[w] = float(w.attributes('-alpha')) if w.winfo_viewable() else 0.0
+            except (tk.TclError, TypeError, ValueError):
+                starts[w] = 0.0
+
+        def step(i: int = 0) -> None:
+            for w, start in starts.items():
                 try:
                     if i == 0 and not hide_at_end:
                         w.deiconify()
-                    w.attributes('-alpha', max(0.0, min(1.0, cur)))
-                except Exception:
+                    end = 0.0 if hide_at_end else self._strength(w)
+                    w.attributes('-alpha', start + (end - start) * (i + 1) / steps)
+                except tk.TclError:
                     pass
             if i + 1 >= steps:
                 if hide_at_end:
@@ -1379,14 +1458,14 @@ class OverlayManager:
                 else:
                     for w in self.overlay_windows:
                         try:
-                            w.attributes('-alpha', target)
+                            w.attributes('-alpha', self._strength(w))
                         except Exception:
                             pass
                     self.is_active = True
                 self._fade_after_id = None
                 return
             self._fade_after_id = self.root.after(33,
-                                                  lambda: step(i + 1, cur))
+                                                  lambda: step(i + 1))
 
         step()
 
@@ -1444,6 +1523,7 @@ class OverlayManager:
         self._monitor_thread = None
 
     def _destroy_internal(self) -> None:
+        self._cancel_fade()
         for w in self.overlay_windows:
             try:
                 w.destroy()
@@ -1589,7 +1669,7 @@ class TrayManager:
         items.append(pystray.Menu.SEPARATOR)
 
         items.append(pystray.MenuItem(
-            "Show / Hide overlay",
+            "Resume overlay" if self.app._pause_after_id else "Show / Hide overlay",
             self._action(self.app.toggle_overlay),
             default=True))
 
@@ -1645,6 +1725,8 @@ class TrayManager:
 
     def _state_line(self) -> str:
         try:
+            if self.app._pause_after_id:
+                return "EaseView - Paused"
             active = self.app.overlay.is_active
             label = self.app.active_preset
             if not label and self.app.custom_color:
@@ -1819,6 +1901,7 @@ class CustomColourButton(AccessibleButton):
                              font=('Segoe UI', 14, 'normal'),
                              bg=(color or colours['background']),
                              fg=colours['text_secondary'])
+        self.plus.bind("<Button-1>", self._on_click)
         self.plus.place(relx=0.5, rely=0.5, anchor='center')
         if color:
             self.indicator.configure(bg=color)
@@ -1879,6 +1962,8 @@ class ToggleButton(tk.Frame):
         self.status.configure(
             bg=self.colours['success'] if is_on else self.colours['inactive'])
         self.label.configure(text=self.text_on if is_on else self.text_off)
+        if hasattr(self, "on_change"):
+            self.on_change()
 
     def _on_click(self, _e=None):
         if self.command:
@@ -1924,7 +2009,7 @@ class Tooltip:
             t.wm_overrideredirect(True)
             t.wm_geometry(f"+{x}+{y}")
             tk.Label(t, text=self.text, justify='left',
-                     bg="#FFFFE0", fg="#202020",
+                     bg="#FFFFE0", fg="#15203A",
                      relief='solid', borderwidth=1,
                      font=('Segoe UI', 8, 'normal'),
                      padx=6, pady=3).pack()
@@ -2021,6 +2106,13 @@ class EaseViewApp:
         self.cli_args = cli_args or argparse.Namespace(minimized=False)
 
         self.settings = SettingsManager()
+        self.managed_updates = managed_updates(school_policy())
+        self.font_family = "Segoe UI"
+        if sys.platform == "win32":
+            for weight in ("Regular", "Bold"):
+                path = self._resource_path(f"fonts/AtkinsonHyperlegible-{weight}.ttf")
+                if ctypes.windll.gdi32.AddFontResourceExW(path, 0x10, 0):
+                    self.font_family = "Atkinson Hyperlegible"
         self.colours = self._resolve_palette()
         self.fonts = self._resolve_fonts()
 
@@ -2037,12 +2129,14 @@ class EaseViewApp:
         # watch) queue work here; the Tk thread drains it.
         self._ui_queue: "queue.Queue[Callable[[], None]]" = queue.Queue()
         self._pause_after_id: Optional[str] = None
+        self._pause_until = 0.0
         self._tray_hint_shown = False
         self._pending_update: Optional[Tuple[str, str]] = None
         self.root.after(50, self._drain_ui_queue)
 
         self.overlay = OverlayManager(self.root)
         self.overlay.dispatch = self.call_in_main
+        self.overlay.displays = self.settings.get("displays", {})
         self.overlay.enable_fade = self.settings.get('enable_fade', True)
         self.tray = TrayManager(self)
         self.schedule_manager = ScheduleManager(self)
@@ -2090,7 +2184,7 @@ class EaseViewApp:
         if self.settings.get('schedule', {}).get('enabled', False):
             self.schedule_manager.start()
 
-        if self.settings.get('check_updates_on_startup', True):
+        if not self.managed_updates and self.settings.get('check_updates_on_startup', True):
             self.root.after(1500, lambda: self.check_updates_async(manual=False))
 
         start_min = (self.cli_args.minimized
@@ -2117,8 +2211,8 @@ class EaseViewApp:
         scale = float(self.settings.get('accessibility', {}).get('font_scale', 1.0))
         scale = max(0.8, min(2.0, scale))
         scaled = {}
-        for k, (family, size, style) in BASE_FONTS.items():
-            scaled[k] = (family, max(7, int(size * scale)), style)
+        for k, (_, size, style) in BASE_FONTS.items():
+            scaled[k] = (self.font_family, max(7, int(size * scale)), style)
         return scaled
 
     @staticmethod
@@ -2306,18 +2400,21 @@ class EaseViewApp:
         self.root.configure(bg=c['background'])
         self.root.minsize(WINDOW['min_width'], WINDOW['min_height'])
 
-        # Header
-        header = tk.Frame(self.root, bg=c['surface'])
+        contrast = c == HIGH_CONTRAST_COLOURS
+        navy = c['background'] if contrast else '#1F2A44'
+        yellow = c['accent'] if contrast else '#FFD54F'
+        header = tk.Frame(self.root, bg=navy)
         header.pack(fill=tk.X)
-        hi = tk.Frame(header, bg=c['surface'])
-        hi.pack(fill=tk.X, padx=SPACING['window_padding'], pady=14)
-        tk.Label(hi, text="EaseView", font=f['title'],
-                 bg=c['surface'], fg=c['text_primary'], anchor='w').pack(anchor='w')
-        tk.Label(hi, text="Screen colour overlay for easier reading",
-                 font=f['subtitle'], bg=c['surface'], fg=c['text_secondary'],
-                 anchor='w').pack(anchor='w', pady=(2, 0))
-
-        tk.Frame(self.root, bg=c['divider'], height=1).pack(fill=tk.X)
+        hi = tk.Frame(header, bg=navy)
+        hi.pack(fill=tk.X, padx=18, pady=12)
+        mark = tk.Canvas(hi, width=42, height=38, bg=navy, highlightthickness=0)
+        mark.pack(side=tk.LEFT, padx=(0, 10))
+        mark.create_polygon(1, 5, 20, 10, 20, 35, 1, 29, fill="#0bbd9e")
+        mark.create_polygon(21, 10, 41, 5, 41, 29, 21, 35, fill="#009780")
+        mark.create_line(6, 16, 20, 21, 36, 16, width=4, fill=yellow)
+        tk.Label(hi, text="EaseView", font=f['title'], bg=navy, fg="white").pack(side=tk.LEFT)
+        tk.Button(hi, text="Screens", command=self._display_dialog, font=f['button'],
+                  bg=yellow, fg=navy, relief="flat", padx=12, pady=4).pack(side=tk.RIGHT)
 
         # Reserved row for the update banner. We pack it now (empty) so the
         # banner appears in the right place when we later pack it in.
@@ -2364,13 +2461,26 @@ class EaseViewApp:
         inner.pack(fill=tk.BOTH, expand=True,
                    padx=SPACING['window_padding'], pady=SPACING['window_padding'])
 
+        row = tk.Frame(inner, bg=c["background"])
+        row.pack(fill=tk.X, pady=(0, 12))
         self.toggle_button = ToggleButton(
-            inner, c, f,
-            text_on="Overlay is ON  (click to disable)",
-            text_off="Overlay is OFF  (click to enable)",
+            row, c, f,
+            text_on="Overlay on   ·   Turn off",
+            text_off="Overlay off   ·   Turn on",
             command=self.toggle_overlay,
             is_on=self.overlay.is_active)
-        self.toggle_button.pack(fill=tk.X, pady=(0, SPACING['section_gap']))
+        self.toggle_button.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.pause_button = tk.Menubutton(row, text="Pause ▾", bg=c["surface"],
+                                         fg=c["text_primary"], font=f["button"],
+                                         takefocus=True, padx=10, pady=4, relief="flat")
+        menu = Menu(self.pause_button, tearoff=0)
+        for label, seconds in (("10 seconds", 10), ("30 seconds", 30),
+                               ("1 minute", 60), ("5 minutes", 300)):
+            menu.add_command(label=label, command=lambda t=seconds: self.pause_overlay(t))
+        self.pause_button.configure(menu=menu)
+        self.pause_button.pack(side=tk.RIGHT, fill=tk.Y, padx=(8, 0))
+        self.toggle_button.on_change = self._update_pause_ui
+        self._update_pause_ui()
 
         tk.Label(inner, text="Overlay colour", font=f['section'],
                  bg=c['background'], fg=c['text_secondary'],
@@ -2378,13 +2488,16 @@ class EaseViewApp:
 
         colours_box = tk.Frame(inner, bg=c['background'])
         colours_box.pack(fill=tk.X)
-        for name, data in self.PRESETS.items():
+        columns = 1 if f["button"][1] > 13 else 2
+        for column in range(columns):
+            colours_box.columnconfigure(column, weight=1, uniform="swatch")
+        for index, (name, data) in enumerate(self.PRESETS.items()):
             is_active = (self.active_preset == name)
             btn = AccessibleButton(colours_box, c, f, name, data['color'],
                                    lambda n=name, col=data['color']:
                                        self.select_preset(n, col),
                                    is_active=is_active)
-            btn.pack(fill=tk.X, pady=(0, SPACING['row_gap']))
+            btn.grid(row=index // columns, column=index % columns, sticky="ew", padx=2, pady=2)
             self.colour_buttons[name] = btn
             Tooltip(btn, f"{name}  {data['color'].upper()}\n{data.get('description', '')}")
 
@@ -2392,7 +2505,8 @@ class EaseViewApp:
         self.custom_button = CustomColourButton(
             colours_box, c, f, command=self.choose_custom_color,
             is_active=custom_active, color=self.custom_color)
-        self.custom_button.pack(fill=tk.X, pady=(0, SPACING['row_gap']))
+        self.custom_button.grid(row=len(self.PRESETS), column=0, columnspan=columns,
+                                sticky="ew", padx=2, pady=2)
         self._custom_tip = Tooltip(self.custom_button, "")
         self._update_custom_tooltip()
 
@@ -2426,11 +2540,87 @@ class EaseViewApp:
 
         monitors_count = len(MonitorDetector.get_monitors())
         status = f"v{VERSION}   |   {monitors_count} monitor{'s' if monitors_count != 1 else ''}"
+        if self.managed_updates:
+            status += "   |   Managed by IT"
         if PORTABLE_MODE:
             status += "   |   portable"
         tk.Label(fi, text=status, font=f['footer'],
                  bg=c['surface'], fg=c['text_secondary'],
                  anchor='w').pack(side=tk.LEFT)
+
+    def _display_dialog(self):
+        dlg = self._make_dialog("Screen settings")
+        displays = dict(self.settings.get("displays", {}))
+        monitors = MonitorDetector.get_monitors()
+        if not monitors:
+            dlg.destroy()
+            return
+        panel = ttk.Frame(dlg, padding=16)
+        panel.pack(fill="both", expand=True)
+        labels = [f"Screen {i}   ·   {m['width']} × {m['height']}" +
+                  ("   ·   Main" if m["is_primary"] else "") for i, m in enumerate(monitors, 1)]
+        selector = ttk.Combobox(panel, values=labels, state="readonly", width=34)
+        selector.pack(fill="x")
+        selector.current(0)
+        linked = tk.BooleanVar()
+        strength = tk.IntVar()
+
+        def device():
+            return OverlayManager.device(monitors[selector.current()])
+
+        def choose():
+            colour = colorchooser.askcolor(parent=dlg, color=swatch["bg"])[1]
+            if colour:
+                swatch.configure(bg=colour)
+                save_choice()
+
+        def save_choice(*_):
+            if linked.get():
+                displays.pop(device(), None)
+            else:
+                displays[device()] = dict(colour=swatch["bg"], opacity=strength.get() / 100)
+
+        def load(*_):
+            choice = displays.get(device(), {})
+            linked.set(not choice)
+            swatch.configure(bg=choice.get("colour", self.current_color() or "#FFF8E1"))
+            strength.set(round(choice.get("opacity", self.settings.get("opacity")) * 100))
+            state = "disabled" if linked.get() else "normal"
+            button.configure(state=state)
+            slider.configure(state=state)
+
+        def switch():
+            save_choice()
+            load()
+
+        def apply():
+            save_choice()
+            self.settings.set("displays", displays)
+            self.overlay.displays = displays
+            if self.overlay.current_color:
+                self.overlay.recolour(self.overlay.current_color, self.overlay.current_opacity,
+                                      self.overlay.current_density)
+            elif displays and not self.current_color():
+                self.active_preset = "Cream"
+                self.settings.set("preset_name", "Cream")
+                self._update_selection_ui()
+            dlg.destroy()
+
+        selector.bind("<<ComboboxSelected>>", load)
+        ttk.Checkbutton(panel, text="Use main colour and strength", variable=linked,
+                        command=switch).pack(anchor="w", pady=12)
+        swatch = tk.Frame(panel, height=24)
+        swatch.pack(fill="x")
+        button = ttk.Button(panel, text="Choose colour", command=choose)
+        button.pack(fill="x", pady=6)
+        ttk.Label(panel, text="Strength (%)").pack(anchor="w")
+        slider = tk.Scale(panel, from_=10, to=60, variable=strength, orient="horizontal",
+                          command=save_choice)
+        slider.pack(fill="x")
+        ttk.Button(panel, text="Apply", command=apply).pack(side="right", pady=(12, 0))
+        ttk.Button(panel, text="Cancel", command=dlg.destroy).pack(side="left", pady=(12, 0))
+        load()
+        self._show_dialog(dlg, 340, 0)
 
     def _update_custom_tooltip(self) -> None:
         tip = getattr(self, '_custom_tip', None)
@@ -2483,6 +2673,7 @@ class EaseViewApp:
 
     def _reapply_runtime_settings(self) -> None:
         """Re-arm hotkeys, schedule and fade after settings change wholesale."""
+        self.overlay.displays = self.settings.get("displays", {})
         self.overlay.enable_fade = self.settings.get('enable_fade', True)
         self.hotkey_manager.stop()
         self._setup_hotkeys_from_settings()
@@ -2513,8 +2704,8 @@ class EaseViewApp:
         setattr(self, var_attr, var)
         slider = tk.Scale(section, from_=lo, to=hi, orient=tk.HORIZONTAL,
                           variable=var, command=on_change,
-                          showvalue=False, bg=c['background'],
-                          fg=c['text_primary'], troughcolor=c['surface'],
+                          showvalue=False, bg=c['accent'],
+                          fg=c['text_primary'], troughcolor=c['border'],
                           activebackground=c['accent'], highlightthickness=0,
                           relief=tk.FLAT, bd=0, sliderlength=20)
         slider.pack(fill=tk.X, pady=(10, 0))
@@ -2527,7 +2718,7 @@ class EaseViewApp:
         for v in quick_presets:
             btn = tk.Button(quick_frame, text=f"{v}%",
                             command=lambda val=v: (var.set(val), on_change(val)),
-                            font=f['footer'], width=5,
+                            font=f['subtitle'], width=5,
                             bg=c['surface'], fg=c['text_primary'],
                             relief=tk.FLAT, bd=1, cursor='hand2',
                             activebackground=c['surface_hover'])
@@ -2737,6 +2928,7 @@ class EaseViewApp:
         self._cancel_pause()
         opacity = float(self.settings.get('opacity', 0.3))
         density = float(self.settings.get('density', 1.0))
+        self.overlay.displays = self.settings.get("displays", {})
         self.overlay.enable_fade = self.settings.get('enable_fade', True)
         # Recolour existing windows in place where possible - rebuilding
         # them makes the whole screen flash on every colour click.
@@ -2767,14 +2959,13 @@ class EaseViewApp:
         self._cancel_pause()
         color = self.current_color()
         if not color:
-            messagebox.showinfo(
-                "EaseView", "Select a colour first, then toggle the overlay.")
+            self.select_preset("Cream", self.PRESETS["Cream"]["color"])
             return
         # Existing windows already match the current selection: just show.
         if (self.overlay.overlay_windows
                 and self.overlay.current_color == color):
             self.overlay.show()
-            self.settings.set('overlay_enabled', True, save_immediately=False)
+            self.settings.set('overlay_enabled', True)
             if self.toggle_button:
                 self.toggle_button.set_state(True)
             self.tray.update_color(color)
@@ -2804,10 +2995,25 @@ class EaseViewApp:
         if self.toggle_button:
             self.toggle_button.set_state(False)
         self.tray.update_color(self._current_color_hex())
+        self._pause_until = time.monotonic() + seconds
+        self._pause_tick()
         self.tray.rebuild_menu()
-        logger.info(f"Overlay paused for {seconds}s")
-        self._pause_after_id = self.root.after(
-            int(seconds * 1000), self._resume_after_pause)
+
+    def _update_pause_ui(self):
+        if not getattr(self, "toggle_button", None):
+            return
+        self.pause_button.configure(state="normal" if self.overlay.is_active else "disabled")
+        if self._pause_after_id:
+            left = max(0, int(self._pause_until - time.monotonic() + 0.999))
+            self.toggle_button.label.configure(text=f"Paused   {left // 60}:{left % 60:02}   ·   Resume now")
+
+    def _pause_tick(self):
+        left = self._pause_until - time.monotonic()
+        if left <= 0:
+            self._resume_after_pause()
+            return
+        self._pause_after_id = self.root.after(max(1, min(1000, round(left * 1000))), self._pause_tick)
+        self._update_pause_ui()
 
     def _cancel_pause(self) -> None:
         if self._pause_after_id:
@@ -2831,10 +3037,12 @@ class EaseViewApp:
 
     def apply_schedule_state(self, on: bool) -> None:
         """Called by the scheduler when the time window starts or ends."""
+        if on and self._pause_after_id is not None:
+            return
         if on and not self.overlay.is_active and self.current_color():
             logger.info("Schedule: turning overlay on")
             self.toggle_overlay()
-        elif not on and self.overlay.is_active:
+        elif not on and (self.overlay.is_active or self._pause_after_id is not None):
             logger.info("Schedule: turning overlay off")
             self.hide_overlay()
 
@@ -3068,15 +3276,16 @@ class EaseViewApp:
             self.overlay.destroy()
             was_startup = self.settings.get('auto_startup', False)
             self.settings.settings = SettingsManager._deep_copy(
-                SettingsManager.DEFAULT_SETTINGS)
+                self.settings.defaults)
             self.settings.save()
             if was_startup:
                 WindowsIntegration.set_startup(False)
             self._reapply_runtime_settings()
             self.active_preset = None
-            self.custom_color = None
+            self.custom_color = self.settings.get("custom_color")
             self._rebuild_ui()
-            self.tray.update_color(None)
+            self._restore_overlay_state()
+            self.tray.update_color(self.current_color())
             self.tray.rebuild_menu()
             messagebox.showinfo("EaseView", "Settings reset to defaults.")
             logger.info("Settings reset to defaults by user")
@@ -3106,6 +3315,7 @@ class EaseViewApp:
             parent=self.root)
         if not path: return
         if self.settings.import_settings(path):
+            self._cancel_pause()
             self._reapply_runtime_settings()
             WindowsIntegration.set_startup(
                 self.settings.get('auto_startup', False),
@@ -3364,11 +3574,15 @@ class EaseViewApp:
                        font=self.fonts['body']).pack(anchor='w', padx=20, pady=4)
         tk.Checkbutton(dlg, text="Show tray notifications", variable=notif_v,
                        font=self.fonts['body']).pack(anchor='w', padx=20, pady=4)
-        tk.Checkbutton(dlg, text="Check for updates on startup", variable=upd_v,
-                       font=self.fonts['body']).pack(anchor='w', padx=20, pady=4)
-        tk.Checkbutton(dlg, text="Include pre-releases when checking updates",
-                       variable=pre_v, font=self.fonts['body']
-                       ).pack(anchor='w', padx=20, pady=4)
+        if self.managed_updates:
+            tk.Label(dlg, text="Your IT team manages updates.", font=self.fonts["body"]).pack(
+                anchor="w", padx=20, pady=4)
+        else:
+            tk.Checkbutton(dlg, text="Check for updates on startup", variable=upd_v,
+                           font=self.fonts['body']).pack(anchor='w', padx=20, pady=4)
+            tk.Checkbutton(dlg, text="Include pre-releases when checking updates",
+                           variable=pre_v, font=self.fonts['body']
+                           ).pack(anchor='w', padx=20, pady=4)
 
         def save():
             self.settings.set('accessibility',
@@ -3391,6 +3605,10 @@ class EaseViewApp:
         self._show_dialog(dlg, 380, 0)
 
     def check_updates_async(self, manual: bool) -> None:
+        if self.managed_updates:
+            if manual:
+                messagebox.showinfo("EaseView", f"Version {VERSION} is installed. Your IT team manages updates.")
+            return
         if not REQUESTS_AVAILABLE:
             if manual:
                 messagebox.showinfo("EaseView",

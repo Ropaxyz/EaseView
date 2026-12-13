@@ -1,0 +1,29 @@
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="EaseView" Manufacturer="Ease" Language="1033"
+           Version="$(var.Version)" UpgradeCode="FA288C1F-6EB1-436C-8E5F-D090D0E71886">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of EaseView is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="EaseView.ico" SourceFile="app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="EaseView.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="EaseView">
+          <Component Id="Application" Guid="B16C5E4E-E5EB-4E04-807B-BE2E313D6CEF" Win64="yes">
+            <File Id="EaseView" Source="dist\EaseView.exe" KeyPath="yes">
+              <Shortcut Id="Launch" Directory="ProgramMenuFolder" Name="EaseView"
+                        Advertise="yes" WorkingDirectory="INSTALLFOLDER" Icon="EaseView.ico" />
+            </File>
+            <File Source="installer\machine.install" />
+            <File Source="fonts\OFL.txt" />
+            <File Source="LICENSE" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="Main" Title="EaseView" Level="1">
+      <ComponentRef Id="Application" />
+    </Feature>
+  </Product>
+</Wix>

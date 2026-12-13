@@ -1,103 +1,102 @@
-# EaseView
+# ![EaseView — A colour overlay for Windows](screenshots/easeview.svg)
 
-A small Windows app that puts a coloured tint over the screen to help with reading and visual comfort.
+<p align="center">
+  <a href="https://github.com/ropaxy-gpt/easeview/actions/workflows/build.yml"><img alt="Windows build" src="https://github.com/ropaxy-gpt/easeview/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/ropaxy-gpt/easeview/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/ropaxy-gpt/easeview/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-008673"></a>
+</p>
 
-![EaseView](screenshots/app-ui.png)
+<p align="center">
+  <strong><a href="https://github.com/ropaxy-gpt/easeview/actions/workflows/build.yml">Windows builds</a> &nbsp; · &nbsp; <a href="https://github.com/ropaxy-gpt/easeview/releases/latest">Latest release</a> &nbsp; · &nbsp; <a href="installer/DEPLOY.md">School deployment</a> &nbsp; · &nbsp; <a href="#keyboard-shortcuts">Shortcuts</a></strong>
+</p>
 
-It covers every monitor with a click-through overlay you can tweak for strength and density. Sits in the system tray, remembers its settings, copes with monitors being plugged in and unplugged, and supports custom hotkeys.
+EaseView adds a gentle tint over your screen. Pick a colour, adjust its strength and keep reading, typing or clicking through to the apps underneath. Each monitor can have its own tint.
 
-## Features
+## Get EaseView
 
-- Multi-monitor overlay (recovers automatically when monitors come and go)
-- DPI-aware UI (sharp at 100%, 125%, 150%, 200%)
-- Preset colours and a custom colour picker, with a recent-colours row
-- Opacity and density sliders with quick presets
-- System tray icon (state-aware: shows the active colour, dims when off)
-- Pause overlay for 10s / 30s / 1 min / 5 min via the tray
-- Profiles for different looks (e.g. Reading, Evening) - colour, strength and density only; startup, hotkeys and schedule stay as they are
-- Export / import all settings
-- Schedule (fixed times, including overnight, or sunset-to-sunrise via `astral`, following the PC's clock including BST). You can still switch the overlay on or off by hand during a scheduled period.
-- Optional global hotkeys (admin needed on Windows; opt-in)
-- Light / dark / follow-Windows theme, plus a high-contrast option. Theme and font size apply straight away
-- Portable mode (drop a `portable.ini` next to the exe)
-- Update banner that checks GitHub releases on startup
-- Atomic settings writes; corrupt files are backed up and reset
+**Looking for 3.3.0?** Open the [verified Windows build](https://github.com/ropaxy-gpt/easeview/actions/runs/49157338003) and download **EaseView-exe** under **Artifacts**. Extract the ZIP and choose one of the files below. The [latest tagged release](https://github.com/ropaxy-gpt/easeview/releases/latest) may be older.
 
-## Install
+| Where you’ll use it | What to open |
+| --- | --- |
+| **On your own PC** | Run `EaseView.exe` directly. For portable settings, put an empty `portable.ini` beside it in a writable folder. |
+| **On a shared PC** | Run `EaseView_3.3.0_x64-setup.exe` as an administrator to install for everyone. |
+| **Across a school** | Deploy `EaseView_3.3.0_x64_en-US.msi` with Group Policy. See the [IT guide](installer/DEPLOY.md) for defaults, silent installation and upgrades. |
 
-Grab the latest `EaseView.exe` from [the Releases page](https://github.com/Ropaxyz/EaseView/releases).
+## Find a comfortable tint
 
-Or run from source:
+<p align="center">
+  <img src="screenshots/app-ui.png" width="44%" alt="Light theme with eight colour presets, strength and density sliders">
+  &nbsp;&nbsp;
+  <img src="screenshots/app-dark.png" width="44%" alt="Dark theme with Mint selected and a one-minute pause countdown">
+</p>
 
-```bash
-pip install -r requirements.txt
+1. **Choose a colour.** Try Cream or Mint, or pick a custom shade. Selecting a colour turns the overlay on.
+2. **Adjust the tint.** Strength controls how much of the colour you see. Density makes the shade softer or more vivid.
+3. **Save your choice.** Go to **File → Profiles → Save current as profile**. You can switch between reading and evening settings without changing your shortcuts or schedule.
+
+| When you want to… | Try this |
+| --- | --- |
+| Keep a second screen a different colour | Open **Screens**, select the display and clear **Use main colour and strength**. Choose a tint and strength, then select **Apply**. Density stays shared. |
+| Take a screenshot or join a call | Choose **Pause** for 10 seconds to 5 minutes. Select **Resume now** to finish early. |
+| Use a warmer tint after dark | Set a daily schedule or use sunset and sunrise. You can still toggle the overlay yourself. |
+| Make the controls easier to see | Choose light, dark, system or high contrast and adjust the font size. |
+| Move to another PC | Use **File → Export settings** and import the file on the other PC. Check the screen assignments afterwards. |
+
+## Keyboard shortcuts
+
+These work when the EaseView window has focus. To use shortcuts while EaseView is in the tray, enable global hotkeys in **Settings → Hotkey settings**. They’re off by default and may require administrator rights.
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd> | Toggle the overlay |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> | Adjust strength |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>→</kbd> / <kbd>←</kbd> | Adjust density |
+| <kbd>Esc</kbd> | Hide the overlay or close the open dialog |
+| <kbd>Tab</kbd> then <kbd>Enter</kbd> or <kbd>Space</kbd> | Move between controls and activate one |
+
+<details>
+<summary><strong>Settings, updates and troubleshooting</strong></summary>
+
+EaseView stores files in `%USERPROFILE%` or beside the executable in portable mode.
+
+| File | Purpose |
+| --- | --- |
+| `.easeview_settings.json` | Saved settings |
+| `.easeview_profiles/` | Saved colour profiles |
+| `.easeview.log` | Rotating diagnostic log |
+| `.easeview.lock` | Fallback single-instance lock |
+
+EaseView backs up corrupt settings with a timestamp before restoring defaults. Some exclusive fullscreen games can appear above the tint.
+
+Machine installations leave updates to IT by default. Standalone copies check the original public release feed. See [deployment and updates](installer/DEPLOY.md) for policy options.
+
+</details>
+
+<details>
+<summary><strong>Run from source and build on Windows</strong></summary>
+
+Use Python 3.13 x64 in a virtual environment.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python screen_overlay.py
 ```
 
-Optional packages and what they unlock:
+Use `--minimized` to start in the tray or `--version` to print the version.
 
-| Package | Why |
-|---|---|
-| `pywin32` | Better monitor info, Windows startup registry, dark mode |
-| `requests` | Update checks |
-| `keyboard` | Global system-wide hotkeys (needs admin) |
-| `astral` | Sunset / sunrise scheduling |
-
-`pystray` and `Pillow` are required (tray icon).
-
-## Usage
-
-```
-python screen_overlay.py
-python screen_overlay.py --minimized
-python screen_overlay.py --version
+```powershell
+python -m unittest test_screen_overlay -v
+python -m PyInstaller --clean --noconfirm EaseView.spec
 ```
 
-## Keyboard shortcuts (in-window)
+Alternatively, run `build_windows.bat` to install dependencies, test and package the standalone EXE. For the MSI and setup EXE, follow the [installer build instructions](installer/DEPLOY.md#build).
 
-| Shortcut | Action |
-|---|---|
-| `Ctrl+Shift+O` | Toggle overlay |
-| `Ctrl+Shift+↑ / ↓` | Strength up / down |
-| `Ctrl+Shift+→ / ←` | Density up / down |
-| `Esc` | Hide overlay (closes the dialog when you're in one) |
-| `Tab` / `Enter` / `Space` | Navigate / activate |
+Pillow and pystray provide the tray icon. The requirements also include pywin32 for Windows integration, keyboard for global hotkeys, requests for update checks and Astral for sunrise and sunset scheduling.
 
-These work whenever the main EaseView window is focused. **Global** hotkeys (active while EaseView is in the tray) are off by default - enable them in `Settings → Hotkey settings…`. The `keyboard` package needs admin on Windows.
+</details>
 
-## Files
+---
 
-User data lives in `%USERPROFILE%`, or alongside the exe in portable mode:
-
-| File | What it is |
-|---|---|
-| `.easeview_settings.json` | All saved settings |
-| `.easeview.log` | Rotating log |
-| `.easeview.lock` | PID lock (fallback) |
-| `.easeview_profiles/` | Saved profiles |
-
-If the settings file ever goes bad it's renamed to `.corrupt.<timestamp>.bak` and defaults are used.
-
-## Portable mode
-
-Put a file called `portable.ini` (or `portable.txt`) next to the exe. EaseView will then keep everything in its own folder.
-
-## Build
-
-```
-build_windows.bat
-```
-
-This installs requirements, runs the tests, and runs PyInstaller via `EaseView.spec`.
-
-## Known issues
-
-- Windows only.
-- The `keyboard` package needs admin for global hotkeys.
-- Some exclusive-fullscreen DirectX games render on top of the overlay.
-
-## Licence
-
-MIT - see [LICENSE](LICENSE).
-
-Ross Paxton - Ross.paxton@south-ayrshire.gov.uk
+[MIT licence](LICENSE) · [Atkinson Hyperlegible font licence](fonts/OFL.txt) · [Ross Paxton](mailto:Ross.paxton@south-ayrshire.gov.uk)
